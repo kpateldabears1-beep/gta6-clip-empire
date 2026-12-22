@@ -1,5 +1,7 @@
 # Lysium draft — Prayer Before The Getaway
 
+**December 22 update:** [Lysium's campaign](https://contentrewards.com/c/campaigns/6d896f33-152f-42a9-92f4-662199228349) is paused with $0 remaining. Keep this draft for reference while the campaign is paused. The [restored MP4 bundle](https://github.com/kpateldabears1-beep/gta6-clip-empire/actions/runs/51148398472/artifacts/17585291376) contains the hash-verified `preview-1.mp4` and expires December 29. The durable R2 copy remains the source for future restoration.
+
 Prepared November 15, 2026. **Submission authorized; file attachment pending. Not submitted, brand-approved or publicly posted.**
 
 ## Exact video
