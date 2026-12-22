@@ -1,6 +1,11 @@
 name: Publish real Miami Vice City Short
 on:
   workflow_dispatch:
+    inputs:
+      resume:
+        description: Use the existing verified cloud backup
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -25,6 +30,7 @@ jobs:
           python -m pip install -q 'boto3>=1.36,<2' 'redis>=5,<8' 'google-api-python-client>=2.150,<3' 'google-auth-httplib2>=0.2,<1'
       - name: Render, back up and publish the original Short
         env:
+          RESUME: ${{ inputs.resume }}
           DAILY_POST_CAP: ${{ vars.DAILY_POST_CAP }}
           REDIS_URL: ${{ secrets.REDIS_URL }}
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
@@ -35,4 +41,9 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python -u scripts/miami_short.py
+        run: |
+          if [[ "$RESUME" == true ]]; then
+            python -u scripts/miami_short.py --resume
+          else
+            python -u scripts/miami_short.py
+          fi

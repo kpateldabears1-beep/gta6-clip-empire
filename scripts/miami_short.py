@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cloud_archive import archive
+from cloud_archive import archive, file_digest, storage
 from delivery import youtube
 from main import LEDGER, V, reserve, store
 from render import probe, seconds
@@ -17,6 +17,9 @@ BASE = "https://upload.wikimedia.org/wikipedia/commons/"
 BEACH = "Une_plage_%C3%A0_Miami_Beach_%28Floride%29_en_f%C3%A9vrier_2022.webm"
 PHOTO = "Ocean_Drive_-_Miami_Beach.jpg"
 KEY = "original:vice-city-real-miami:cc0:v1"
+BACKUP_SHA = "a98f94bc3bdb2c00e0da41306b9405507595e4647639b6496d5e3188bfd47b75"
+# This exact attempt failed at OAuth refresh before YouTube accepted an upload request.
+OAUTH_REJECTED = "pending:51149337265"
 METADATA = {
     "title": "Why Vice City Feels Like Miami | GTA Short",
     "description": (
@@ -88,12 +91,34 @@ def main():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise RuntimeError("Run this workflow on the cloud runner")
     db = store()
-    if db.hget(LEDGER, KEY):
+    resume = sys.argv[1:] == ["--resume"]
+    prior = db.hget(LEDGER, KEY)
+    if prior and not (resume and prior == OAUTH_REJECTED):
         raise RuntimeError("Short already reserved or published. Inspect the prior run before retrying.")
     with TemporaryDirectory(prefix="miami-short-") as folder:
         root = Path(folder)
-        video = render(root)
-        archive(root)
+        if resume:
+            client, bucket = storage()
+            video = root / "youtube.mp4"
+            client.download_file(bucket, f"videos/{BACKUP_SHA}/youtube.mp4", str(video))
+            if file_digest(video) != BACKUP_SHA:
+                raise RuntimeError("Restored video differs from the original backup")
+            print("Verified exact R2 backup", flush=True)
+        else:
+            video = render(root)
+            archive(root)
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+        credentials = Credentials(None, refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
+                                  token_uri="https://oauth2.googleapis.com/token",
+                                  client_id=os.environ["YOUTUBE_CLIENT_ID"],
+                                  client_secret=os.environ["YOUTUBE_CLIENT_SECRET"])
+        credentials.refresh(Request())
+        if prior == OAUTH_REJECTED:
+            # Clear only the known pre-upload rejection. Keep all ambiguous reservations.
+            db.eval("if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then "
+                    "return redis.call('HDEL', KEYS[1], ARGV[1]) end return 0",
+                    1, LEDGER, KEY, OAUTH_REJECTED)
         run_id = os.environ["GITHUB_RUN_ID"]
         if not reserve(db, [KEY], run_id):
             raise RuntimeError("Daily cap reached")
