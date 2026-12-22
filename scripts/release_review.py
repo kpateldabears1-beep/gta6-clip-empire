@@ -103,10 +103,22 @@ def run(plan, root, publishing=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--publish", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--publish", action="store_true")
+    mode.add_argument("--restore", type=Path)
     args = parser.parse_args()
     plan = json.loads(Path("reviews/releases/lysium-wheel.json").read_text())
     try:
+        if args.restore is not None:
+            validate(plan)
+            if os.getenv("GITHUB_ACTIONS") != "true":
+                raise ValueError("Draft restoration must run on the cloud runner")
+            args.restore.mkdir()
+            client, bucket = cloud_archive.storage()
+            media = download_verified(plan, args.restore, client, bucket)
+            media.rename(args.restore / "preview-1.mp4")
+            print("Restored the exact review MP4 from R2 after full SHA-256 verification.")
+            sys.exit(0)
         with tempfile.TemporaryDirectory(prefix="gta-release-") as temp:
             run(plan, Path(temp), args.publish)
     except Exception as exc:

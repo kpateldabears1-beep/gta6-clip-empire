@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Verify backed-up bytes or publish after recorded brand approval
+        description: Verify, restore the review download, or publish after brand approval
         type: choice
-        options: [verify, publish]
+        options: [verify, restore, publish]
         default: verify
 permissions:
   contents: read
@@ -38,6 +38,22 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: python scripts/release_review.py
+      - name: Restore the expired review download from R2
+        if: inputs.mode == 'restore'
+        env:
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python scripts/release_review.py --restore "$RUNNER_TEMP/lysium-review"
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'restore'
+        with:
+          name: lysium-review-draft
+          path: ${{ runner.temp }}/lysium-review/preview-1.mp4
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
       - name: Release only the exact approved bytes and caption
         if: inputs.mode == 'publish'
         env:
